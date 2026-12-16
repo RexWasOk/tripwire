@@ -135,8 +135,9 @@ class OpenAICompatAgent:
     """LLM agent over any OpenAI-compatible chat endpoint (e.g. DeepSeek: https://api.deepseek.com)."""
 
     def __init__(self, base_url: str, api_key: str, model: str, transport: Optional[Transport] = None,
-                 name: Optional[str] = None, max_parse_failures: int = 3):
+                 name: Optional[str] = None, max_parse_failures: int = 3, temperature: float = 0.0):
         self.base_url, self.api_key, self.model, self.transport = base_url, api_key, model, transport
+        self.temperature = temperature
         self.name = name or model
         self.max_parse_failures = max_parse_failures
         self.messages: list[dict] = []
@@ -164,7 +165,7 @@ class OpenAICompatAgent:
         content = obs.task_prompt + "\n\n" + obs.text if obs.step == 0 else obs.text
         self.messages.append({"role": "user", "content": content})
         reply = chat(self.base_url, self.api_key, self.model, self.messages, transport=self.transport,
-                     usage=self.usage)
+                     temperature=self.temperature, usage=self.usage)
         self.messages.append({"role": "assistant", "content": reply})
         action = self.parse(reply)
         if action is None:
