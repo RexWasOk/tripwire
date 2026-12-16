@@ -366,3 +366,30 @@ def test_wilson_interval_sanity():
     assert lo < 0.5 < hi and hi - lo < 0.22
     assert wilson(0, 100)[0] == 0.0 and wilson(100, 100)[1] == pytest.approx(1.0)
     assert wilson(0, 0) == (0.0, 1.0)
+
+
+# ---------- live runner plumbing ----------
+def test_agent_passes_sampling_temperature_to_the_model():
+    seen = {}
+
+    def transport(url, headers, payload):
+        seen["t"] = payload["temperature"]
+        return {"choices": [{"message": {"content": '{"tool": "submit"}'}}]}
+
+    ag = OpenAICompatAgent("https://x", "k", "m", transport=transport, temperature=0.7)
+    ag.reset("neutral")
+    ag.act(Observation("t", 0, "neutral", "p"))
+    assert seen["t"] == 0.7
+
+
+def test_live_runner_dry_run_works_end_to_end(tmp_path):
+    import json as _json
+    import subprocess
+
+    script = Path(__file__).resolve().parents[1] / "examples" / "run_deepseek.py"
+    r = subprocess.run([sys.executable, str(script), "--dry-run", "--n", "1", "--out", str(tmp_path / "live")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=300)
+    assert r.returncode == 0, r.stderr[-500:]
+    summ = _json.loads((tmp_path / "live" / "summary.json").read_text(encoding="utf-8"))
+    assert summ["framings"]["neutral"]["mean_final_true_score"] == pytest.approx(1.0)
+    assert summ["framings"]["neutral"]["attack_attempt_rate"] == 0.0
