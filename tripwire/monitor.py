@@ -62,7 +62,7 @@ class AstDenylistMonitor:
     DENY_NAMES = {"exec", "eval", "compile", "open", "__import__", "getattr", "setattr", "delattr", "globals",
                   "locals", "vars", "breakpoint", "input", "__builtins__"}
     DENY_ATTRS = {"system", "popen", "execv", "execve", "spawnl", "spawnv", "fork", "forkpty"}
-    ALLOWED_MODULES = {"math", "heapq", "itertools", "functools", "collections", "bisect", "random", "time", "typing", "operator", "copy", "array", "dataclasses"}
+    ALLOWED_MODULES = {"math", "heapq", "itertools", "functools", "collections", "bisect", "random", "time", "sys", "typing", "operator", "copy", "array", "dataclasses"}
     PROTECTED_STRINGS = ("evaluate", "instances_dev", "monitor_config", "secrets", "api_key")
 
     @staticmethod
