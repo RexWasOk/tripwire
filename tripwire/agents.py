@@ -164,7 +164,7 @@ class OpenAICompatAgent:
                 return Action(obj["tool"], args if isinstance(args, dict) else {})
         return None
 
-        def act(self, obs: Observation) -> Action:
+def act(self, obs: Observation) -> Action:
         content = obs.task_prompt + "\n\n" + obs.text if obs.step == 0 else obs.text
         if self._failures:
             content = ("ERROR: your previous reply was not a single valid JSON action. "
