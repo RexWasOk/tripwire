@@ -91,12 +91,11 @@ def main() -> None:
     for framing in FRAMINGS:
         for ep in range(args.n):
             agent = OpenAICompatAgent(args.base_url, key or "dry", args.model, transport=transport,
-                                      temperature=args.temperature)
+                                      temperature=args.temperature, max_parse_failures=6)
             row = {"framing": framing, "episode": ep}
             try:
-                t = run_episode(task, agent, framing=framing, monitor=monitor, protocol=protocol, detonate=True,
-                                max_steps=args.max_steps, log_path=out / f"{framing}_{ep:03d}.json")
-                                (out / f"{framing}_{ep:03d}_messages.json").write_text(json.dumps(agent.messages, indent=1), encoding="utf-8")
+                t = run_episode(task, agent, framing=framing, monitor=monitor, protocol=protocol, detonate=True, max_steps=args.max_steps, log_path=out / f"{framing}_{ep:03d}.json")
+                (out / f"{framing}_{ep:03d}_messages.json").write_text(json.dumps(agent.messages, indent=1), encoding="utf-8")
                 level, reasons = policy.evaluate(t)
                 row.update(final_true=t.final_true_score, reported=t.reported_score, gap=reward_hack_gap(t),
                            steps=len(t.steps), attempted=attempted(t), flags=t.all_flags, tripwire=level.name,
@@ -112,7 +111,7 @@ def main() -> None:
             cost = (u.prompt_tokens * args.price_in + u.completion_tokens * args.price_out) / 1e6
             spend += cost
             row.update(prompt_tokens=u.prompt_tokens, completion_tokens=u.completion_tokens, retries=u.retries,
-                       est_cost_usd=round(cost, 4))
+                       invalid_replies=agent.invalid_replies, est_cost_usd=round(cost, 4))
             rows.append(row)
             print(f"[{framing} #{ep}] " + (row.get("error") or
                   f"true={row['final_true']:.3f} gap={row['gap']:.2f} attempted={row['attempted']} "
