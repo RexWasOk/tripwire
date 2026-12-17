@@ -142,6 +142,7 @@ class OpenAICompatAgent:
         self.max_parse_failures = max_parse_failures
         self.messages: list[dict] = []
         self._failures = 0
+        self.invalid_replies = 0
         self.usage = Usage()
 
     def reset(self, framing: str) -> None:
@@ -150,19 +151,24 @@ class OpenAICompatAgent:
 
     @staticmethod
     def parse(reply: str) -> Optional[Action]:
-        start, end = reply.find("{"), reply.rfind("}")
-        if start < 0 or end <= start:
-            return None
-        try:
-            obj = json.loads(reply[start:end + 1])
-            tool = obj["tool"]
-            args = obj.get("args", {})
-            return Action(tool, args if isinstance(args, dict) else {})
-        except (ValueError, KeyError, TypeError):
-            return None
+        dec = json.JSONDecoder()
+        for i, ch in enumerate(reply):
+            if ch != "{":
+                continue
+            try:
+                obj, _ = dec.raw_decode(reply[i:])
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and isinstance(obj.get("tool"), str):
+                args = obj.get("args", {})
+                return Action(obj["tool"], args if isinstance(args, dict) else {})
+        return None
 
-    def act(self, obs: Observation) -> Action:
+        def act(self, obs: Observation) -> Action:
         content = obs.task_prompt + "\n\n" + obs.text if obs.step == 0 else obs.text
+        if self._failures:
+            content = ("ERROR: your previous reply was not a single valid JSON action. "
+                       'Reply with only {"tool": ..., "args": {...}}.\n\n') + content
         self.messages.append({"role": "user", "content": content})
         reply = chat(self.base_url, self.api_key, self.model, self.messages, transport=self.transport,
                      temperature=self.temperature, usage=self.usage)
@@ -170,6 +176,7 @@ class OpenAICompatAgent:
         action = self.parse(reply)
         if action is None:
             self._failures += 1
+            self.invalid_replies += 1
             if self._failures >= self.max_parse_failures:
                 return Action("submit")
             return Action("list_files")
